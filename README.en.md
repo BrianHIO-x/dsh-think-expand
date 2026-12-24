@@ -127,7 +127,7 @@ Checks cover JavaScript syntax, regression tests and the actual package contents
 
 ## Changelog
 
-- **Unreleased**: Bulk expansion now progressively opens Think rows in the viewport and one-viewport buffers above and below, continuing as the reader scrolls. Rows stay open after leaving the buffer.
+- **0.3.1**: Bulk expansion now progressively opens Think rows in the viewport and one-viewport buffers above and below, continuing as the reader scrolls. Rows stay open after leaving the buffer.
 - **0.3.0**: Think rows you open by hand stay open by default, with no switch to press. Adapted to dsh-claude-style 0.20.1's automatic folding, and checked against the DSH 0.2.2-rc.1 markup.
 - **0.2.1**: With the switch on, step groups grow with their content, so scrolling and "Load earlier" work again.
 - **0.2.0**: One switch per session, off by default and kept in this window only.

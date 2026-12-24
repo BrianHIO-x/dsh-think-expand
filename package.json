@@ -1,6 +1,6 @@
 {
   "name": "dsh-think-expand",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "scripts": {
     "test": "node --test",
     "check:syntax": "node --check index.js && node --check client.js && node --check scripts/check-package.mjs",

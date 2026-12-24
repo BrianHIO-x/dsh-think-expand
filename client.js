@@ -51,6 +51,8 @@ window.__ModuleLoader__.load({
      */
     const HOLD_QUIET_MS = 600
     const HOLD_MAX_MS = 15000
+    /** Expand one viewport above and below the reader to hide translation latency. */
+    const EXPAND_BUFFER_VIEWPORTS = 1
     /** Each chat node and group carries one; their tops locate what the reader is looking at. */
     const ANCHOR = '[data-chat-anchor-key]'
     /** Marks the chat body of a pane whose switch is on. */
@@ -447,6 +449,7 @@ window.__ModuleLoader__.load({
       let enabled = enabledSessions.has(sessionId)
       let root = null
       let observer = null
+      let observedScroller = null
       let frame = 0
       let retryTimer = 0
       let userCollapsed = new WeakSet()
@@ -519,6 +522,26 @@ window.__ModuleLoader__.load({
           if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node
         }
         return null
+      }
+
+      function syncScroller(body) {
+        const next = scrollerOf(body)
+        if (next === observedScroller) return
+        observedScroller?.removeEventListener('scroll', schedule)
+        observedScroller = next
+        observedScroller?.addEventListener('scroll', schedule, { passive: true })
+      }
+
+      /** Whether a row (or its visible collapsed-group control) is within the buffered viewport. */
+      function inExpandRange(element, scroller) {
+        // Older layouts without a dedicated scrollport keep the previous behavior.
+        if (scroller === null) return true
+        const bounds = scroller.getBoundingClientRect()
+        const height = scroller.clientHeight || bounds.height
+        const top = bounds.top - height * EXPAND_BUFFER_VIEWPORTS
+        const bottom = bounds.bottom + height * EXPAND_BUFFER_VIEWPORTS
+        const rect = element.getBoundingClientRect()
+        return rect.bottom > top && rect.top < bottom
       }
 
       /**
@@ -702,6 +725,8 @@ window.__ModuleLoader__.load({
       function unwatch() {
         if (observer !== null) observer.disconnect()
         observer = null
+        observedScroller?.removeEventListener('scroll', schedule)
+        observedScroller = null
         document.removeEventListener('click', onUserInput, true)
         document.removeEventListener('keydown', onUserInput, true)
         if (frame !== 0) cancelAnimationFrame(frame)
@@ -715,6 +740,7 @@ window.__ModuleLoader__.load({
       function pass() {
         const body = content()
         if (body !== null) {
+          if (enabled) syncScroller(body)
           changes(body, () => {
             if (enabled) {
               mark(body)
@@ -728,11 +754,12 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * Open visible Think rows the user has not collapsed by hand, and
-       * reveal the folded group or turn around each hidden one. Revealing
-       * re-renders the host, and the next pass opens the rows it uncovered.
+       * Open Think rows in the buffered viewport, and reveal only a folded
+       * group or turn whose control is in range. Revealing re-renders the host,
+       * and the next pass opens the rows it uncovered.
        */
       function openRows(body) {
+        const scroller = scrollerOf(body)
         let turns = null
         const turnButton = (turn) => {
           if (turns === null) {
@@ -762,9 +789,10 @@ window.__ModuleLoader__.load({
             const hidden = outermostHidden(row, body)
             if (hidden !== null) {
               const revealer = revealerOf(hidden)
-              if (revealer !== null) revealers.add(revealer)
+              if (revealer !== null && inExpandRange(revealer, scroller)) revealers.add(revealer)
               continue
             }
+            if (!inExpandRange(row, scroller)) continue
             const toggle = toggleOf(row)
             if (toggle === null) continue
             if (isOpen(toggle)) {

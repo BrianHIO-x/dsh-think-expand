@@ -500,6 +500,85 @@ scenario('opens a folded turn, then the groups inside it, then their Think rows'
   assert.equal(direct.open, true)
 })
 
+scenario('batch expansion opens only Think rows in the viewport plus one-screen buffers', async (app) => {
+  const chat = app.pane('s1')
+  const scrollport = document.createElement('div')
+  const flow = document.createElement('div')
+  flow.setAttribute('data-chat-flow', '')
+  scrollport.style.overflowY = 'auto'
+  Object.defineProperties(scrollport, {
+    clientHeight: { value: 100 },
+    scrollHeight: { value: 1000 },
+    getBoundingClientRect: { value: () => ({ top: 0, bottom: 100, height: 100 }) },
+  })
+  scrollport.append(flow)
+  chat.content.append(scrollport)
+  const visible = chat.think(flow)
+  const buffered = chat.think(flow)
+  const outside = chat.think(flow)
+  const rect = (top) => ({ top, bottom: top + 20, height: 20 })
+  visible.root.getBoundingClientRect = () => rect(20)
+  buffered.root.getBoundingClientRect = () => rect(180)
+  outside.root.getBoundingClientRect = () => rect(500)
+
+  await chat.press()
+  assert.equal(visible.open, true)
+  assert.equal(buffered.open, true)
+  assert.equal(outside.open, false)
+})
+
+scenario('scrolling progressively opens a Think row when it enters the buffered viewport', async (app) => {
+  const chat = app.pane('s1')
+  const scrollport = document.createElement('div')
+  const flow = document.createElement('div')
+  flow.setAttribute('data-chat-flow', '')
+  scrollport.style.overflowY = 'auto'
+  Object.defineProperties(scrollport, {
+    clientHeight: { value: 100 },
+    scrollHeight: { value: 1000 },
+    getBoundingClientRect: { value: () => ({ top: 0, bottom: 100, height: 100 }) },
+  })
+  scrollport.append(flow)
+  chat.content.append(scrollport)
+  const later = chat.think(flow)
+  let top = 500
+  later.root.getBoundingClientRect = () => ({ top, bottom: top + 20, height: 20 })
+
+  await chat.press()
+  assert.equal(later.open, false)
+  top = 120
+  scrollport.dispatchEvent(new window.Event('scroll'))
+  await app.flush()
+  assert.equal(later.open, true)
+})
+
+scenario('folded groups outside the buffered viewport stay closed until their control enters range', async (app) => {
+  const chat = app.pane('s1')
+  const scrollport = document.createElement('div')
+  const flow = document.createElement('div')
+  flow.setAttribute('data-chat-flow', '')
+  scrollport.style.overflowY = 'auto'
+  Object.defineProperties(scrollport, {
+    clientHeight: { value: 100 },
+    scrollHeight: { value: 1000 },
+    getBoundingClientRect: { value: () => ({ top: 0, bottom: 100, height: 100 }) },
+  })
+  scrollport.append(flow)
+  chat.content.append(scrollport)
+  const nearby = chat.group()
+  const nearbyRow = chat.think(nearby.content)
+  const older = chat.group()
+  const olderRow = chat.think(older.content)
+  nearby.header.getBoundingClientRect = () => ({ top: 50, bottom: 70, height: 20 })
+  older.header.getBoundingClientRect = () => ({ top: 500, bottom: 520, height: 20 })
+
+  await chat.press()
+  assert.equal(nearby.open, true)
+  assert.equal(nearbyRow.open, true)
+  assert.equal(older.open, false)
+  assert.equal(olderRow.open, false)
+})
+
 scenario('reopens a turn the host folds when it finishes', async (app) => {
   const chat = app.pane('s1')
   const turn = chat.turn(1, true)

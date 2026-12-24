@@ -39,7 +39,7 @@ For another profile, replace `web` with the profile that runs your Web UI.
 
 1. Restart `dsh web` for that profile, then reload the page. The terminal should print `[dsh-think-expand] plugin loaded!`.
 2. Open a session and expand a Think row yourself. The plugin keeps that row open by default; closing it yourself ends the keep.
-3. To expand every Think row in the current session, click **`Think` in the session header**. Click again to collapse them. This bulk switch starts off and works separately from keeping manually opened rows open.
+3. To progressively expand Think rows in the current session, click **`Think` in the session header**. It first opens rows near the current viewport and continues as you scroll; click again to collapse the rows the plugin opened. Older history outside the viewport and its buffers is not opened immediately. This switch starts off and works separately from keeping manually opened rows open.
 
 State lives in the current window only: **reloading or opening another window resets it**. Switching away from a session and back preserves it in that window. Tool cards stay as they are.
 
@@ -91,7 +91,9 @@ dsh plugin --profile web remove dsh-think-expand
 ### With the switch on
 
 - Matches the official Think row only (`data-variant="think"`).
-- The plugin opens every step group and folded turn (its elapsed-time line) that holds a Think row, then expands only the Think rows. Tool rows inside stay collapsed, and groups without a Think row stay folded.
+- The plugin expands Think rows only within the visible area and one viewport of buffer above and below it. Scrolling progressively handles rows that enter this range instead of opening the whole transcript from its oldest history at once.
+- Folded turns (their elapsed-time lines) and step groups are also opened only when their controls enter the buffered range. Only Think rows in range are expanded; tool rows stay collapsed and groups without a Think row stay folded.
+- A Think row remains open after it scrolls outside the buffer, avoiding repeated translation when it is encountered again. Browsing the entire history can still accumulate more expanded content over time.
 - DSH folds a turn when it finishes; with the switch on, the plugin opens it again.
 - A Think row, group, or turn you close by hand stays closed until you press the switch again.
 - Turning the switch off collapses every Think row in that session and refolds the groups and turns the plugin opened. Groups and turns you opened yourself stay open.
@@ -111,6 +113,7 @@ dsh plugin --profile web remove dsh-think-expand
 - **No Think button after installation:** install into the same profile that runs the Web UI, restart it and reload the page. The host's `plugin loaded!` message confirms the host half only; if the button is still missing, check the browser console for module-loading errors.
 - **Not every row opens before the switch is pressed:** the default behavior keeps rows you opened yourself open. Use the session header's `Think` switch for bulk expansion.
 - **The switch is off after a reload:** switch states and manually opened-row memory live in this window only and reset on reload.
+- **Older Think rows remain collapsed after enabling the switch:** this is expected with progressive expansion; they open when they enter the visible area or its one-viewport buffers.
 - **No change in the phone's native chat list:** this plugin operates on the DSH Web DOM. See the phone-app note above for its scope.
 
 ## Development and publishing
@@ -124,6 +127,7 @@ Checks cover JavaScript syntax, regression tests and the actual package contents
 
 ## Changelog
 
+- **Unreleased**: Bulk expansion now progressively opens Think rows in the viewport and one-viewport buffers above and below, continuing as the reader scrolls. Rows stay open after leaving the buffer.
 - **0.3.0**: Think rows you open by hand stay open by default, with no switch to press. Adapted to dsh-claude-style 0.20.1's automatic folding, and checked against the DSH 0.2.2-rc.1 markup.
 - **0.2.1**: With the switch on, step groups grow with their content, so scrolling and "Load earlier" work again.
 - **0.2.0**: One switch per session, off by default and kept in this window only.

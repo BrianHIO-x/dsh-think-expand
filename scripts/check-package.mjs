@@ -26,13 +26,21 @@ mkdirSync(out, { recursive: true })
 if (!existsSync(join(out, 'AGENTS.md'))) {
   writeFileSync(join(out, 'AGENTS.md'), '# 发布验证产物\n\n本目录保存 npm pack 生成的安装包与 SHA-256 校验和，由 git 忽略，不进入发行包。\n')
 }
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const packed = spawnSync(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', out], {
-  cwd: root,
-  env: { ...process.env, npm_config_ignore_scripts: 'true' },
-  encoding: 'utf8',
-  timeout: 120_000,
-})
+const npmArgs = ['pack', '--ignore-scripts', '--json', '--pack-destination', out]
+// When called from an npm script, use npm's own JS entry point. This avoids
+// spawnSync trying to execute npm.cmd directly on Windows (which returns EINVAL).
+const npmCli = process.env.npm_execpath
+const packed = spawnSync(
+  npmCli ? process.execPath : 'npm',
+  npmCli ? [npmCli, ...npmArgs] : npmArgs,
+  {
+    cwd: root,
+    env: { ...process.env, npm_config_ignore_scripts: 'true' },
+    encoding: 'utf8',
+    timeout: 120_000,
+    shell: !npmCli && process.platform === 'win32',
+  },
+)
 assert.ifError(packed.error)
 assert.equal(packed.status, 0, packed.stderr || 'npm pack failed')
 const reports = JSON.parse(packed.stdout)
